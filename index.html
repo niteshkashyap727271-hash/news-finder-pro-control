@@ -441,4 +441,1274 @@
   .kill-overlay {
     position: fixed; inset: 0; z-index: 250; background: #070a10; color: #fff;
     display: none; flex-direction: column; align-items: center; justify-content: center;
-    padding: 28px; 
+    padding: 28px; text-align: center;
+  }
+  .kill-overlay.open { display: flex; }
+  .upd-prog-track { width: 100%; height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 12px 0 6px; border: 1px solid var(--border); }
+  .upd-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #7c3aed, #10b981); transition: width 0.2s; }
+
+  .toast {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(18px);
+    background: #1e293b; color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; z-index: 150; opacity: 0; pointer-events: none;
+    transition: all 0.2s ease; max-width: 92vw; text-align: center; box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.ok { background: #065f46; }
+  .toast.err { background: #7f1d1d; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+  <div class="ptr-bar" id="ptrBar">↻ Pull down karke refresh karein...</div>
+
+  <header class="topbar">
+    <div class="top-left">
+      <button class="h-btn" onclick="openDrawer()" title="Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="17" y2="12"></line><line x1="3" y1="18" x2="13" y2="18"></line>
+        </svg>
+      </button>
+      <div class="brand-title">News Finder Pro</div>
+    </div>
+    <div class="top-right">
+      <button class="h-btn" id="photoToggleBtn" onclick="togglePhotos()" title="Photo On/Off">🖼️</button>
+      <button class="h-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Dark/Light">☀️</button>
+      <button class="star-btn" onclick="openSpecialMode('saved')" title="Saved">★<span class="star-badge hidden" id="starBadge">0</span></button>
+    </div>
+  </header>
+
+  <div class="sync-bar" id="syncBar"><div class="sync-bar-fill" id="syncBarFill"></div></div>
+
+  <main class="wrap">
+    <!-- Remote Notice Banner (from GitHub control.json) -->
+    <div id="noticeBar" class="notice-bar hidden">
+      <span id="noticeText" onclick="openNoticeLink()"></span>
+      <button onclick="dismissNotice()">✕</button>
+    </div>
+
+    <div class="selector-card">
+      <button class="loc-btn" onclick="openLocModal()">
+        <span>📍 <span id="locLabel">UP</span></span>
+        <span style="color:var(--text-muted);font-size:12px;">▼</span>
+      </button>
+      <div class="divider-v"></div>
+      <button class="hours-btn" id="hoursLabel" onclick="openHoursModal()">24</button>
+    </div>
+
+    <!-- Category Chips -->
+    <div class="chip-strip">
+      <button class="cat-chip c-trending active" data-topic="trending" onclick="selectTopic('trending')">🔥 TRENDING</button>
+      <button class="cat-chip c-breaking" data-topic="breaking" onclick="selectTopic('breaking')">🚨 BREAKING</button>
+      <button class="cat-chip c-top15" data-topic="top15" onclick="selectTopic('top15')">⚡ TOP 15</button>
+      <button class="cat-chip c-digest" onclick="openDigestModal()">📋 DIGEST</button>
+      <button class="cat-chip c-naukri" data-topic="naukri" onclick="selectTopic('naukri')">💼 NAUKRI</button>
+      <button class="cat-chip c-politics" data-topic="politics" onclick="selectTopic('politics')">🏛️ POLITICS</button>
+      <button class="cat-chip c-crime" data-topic="crime" onclick="selectTopic('crime')">⚖️ CRIME</button>
+      <button class="cat-chip c-cricket" data-topic="cricket" onclick="selectTopic('cricket')">🏏 CRICKET</button>
+      <button class="cat-chip c-tech" data-topic="tech" onclick="selectTopic('tech')">🤖 TECH</button>
+    </div>
+
+    <!-- Pinned City Chips -->
+    <div class="chip-strip" id="cityStrip"></div>
+
+    <!-- Keyword Search -->
+    <div class="kw-wrap">
+      <span class="kw-icon">🔍</span>
+      <input id="kwInput" class="kw-input" type="search" placeholder='Topic search: "Yogi", "Lucknow", "Murder"...'
+        oninput="onKwInput(this.value)" onkeydown="if(event.key==='Enter') runSearchNews();" />
+      <button id="kwClear" class="kw-clear" onclick="clearKw()">✕</button>
+    </div>
+
+    <div class="main-cta-row">
+      <button class="cta-search" id="searchBtn" onclick="runSearchNews()"><span>🔍</span><span>SEARCH NEWS</span></button>
+      <button class="cta-copy" onclick="openBulkCopyModal()"><span>📋</span><span>COPY</span></button>
+    </div>
+
+    <div id="modeBanner" class="mode-banner hidden">
+      <span id="modeBannerText">⭐ Saved News</span>
+      <button class="pill-btn active" onclick="exitSpecialMode()">← Live News</button>
+    </div>
+
+    <div class="counter-row">
+      <div class="found-txt" id="foundText">⚡ Found <span>0</span> News...</div>
+      <div style="font-size:11px;color:var(--text-muted);font-weight:700;">← Used • Save →</div>
+    </div>
+
+    <!-- Sort & Filter Pills -->
+    <div class="pill-row">
+      <button class="pill-btn active" id="sortLatestBtn" onclick="setSort('latest')">Latest</button>
+      <button class="pill-btn" id="sortViralBtn" onclick="setSort('viral')">🔥 Viral</button>
+      <button class="pill-btn" id="verifiedBtn" onclick="toggleVerifiedOnly()">✓ Verified</button>
+      <button class="pill-btn" id="unusedBtn" onclick="toggleUnusedOnly()">Unused</button>
+      <button class="pill-btn" id="selectModeBtn" onclick="toggleSelectMode()">☑ Select</button>
+      <button class="pill-btn" onclick="runSearchNews()">↻ Refresh</button>
+    </div>
+
+    <div class="news-list" id="newsList"></div>
+    <button id="loadMoreBtn" class="load-more hidden" onclick="loadMoreCards()">Aur Khabrein Dikhao ↓</button>
+  </main>
+
+  <!-- MULTI-SELECT FLOATING BAR -->
+  <div class="sel-bar" id="selBar">
+    <div class="sel-cnt" id="selCount">0 Selected</div>
+    <button class="sel-act" style="background:#3b82f6;color:#fff;" onclick="copySelected(false)">Copy</button>
+    <button class="sel-act" style="background:#8b5cf6;color:#fff;" onclick="copySelected(true)">+Tags</button>
+    <button class="sel-act" style="background:#10b981;color:#032016;" onclick="markSelectedUsed()">Used</button>
+    <button class="sel-act" style="background:#f59e0b;color:#090d14;" onclick="saveSelectedAll()">Save</button>
+    <button class="sel-act" style="background:#334155;color:#fff;" onclick="toggleSelectMode()">✕</button>
+  </div>
+
+  <!-- DRAWER -->
+  <div class="drawer-backdrop" id="drawerBg" onclick="closeDrawer()"></div>
+  <aside class="drawer" id="drawer">
+    <div class="drawer-hdr">
+      <div class="drawer-title">News Finder Pro v2</div>
+      <div class="drawer-sub">Zero API • Unlimited • Pro Creator Suite</div>
+    </div>
+    <div class="drawer-body">
+      <button class="drawer-item" onclick="closeDrawer(); exitSpecialMode(); selectTopic('trending');"><span>🔥 Live Feed</span><span id="drAllCnt">0</span></button>
+      <button class="drawer-item" onclick="closeDrawer(); exitSpecialMode(); selectTopic('top15');"><span>⚡ Aaj Ki Top 15</span><span>5+5+5</span></button>
+      <button class="drawer-item" onclick="closeDrawer(); openDigestModal();"><span>📋 6-Hour Viral Digest</span><span>Top 10</span></button>
+      <button class="drawer-item" onclick="closeDrawer(); openSpecialMode('saved');"><span>⭐ Saved News</span><span id="drSavedCnt">0</span></button>
+      <button class="drawer-item" onclick="closeDrawer(); openSpecialMode('used');"><span>✓ Use Ho Gayi</span><span id="drUsedCnt">0</span></button>
+      <div class="drawer-sep"></div>
+      <div class="font-row">
+        <span>A-</span>
+        <input type="range" id="fontSlider" min="15" max="25" value="18" oninput="setFontSize(this.value)" />
+        <span>A+</span>
+        <span id="fontVal" style="min-width:30px;text-align:right;">18</span>
+      </div>
+      <button class="drawer-item" onclick="togglePhotos()"><span>🖼️ Cards me Photo</span><span id="drPhotoSt">ON</span></button>
+      <button class="drawer-item" onclick="toggleTheme()"><span>🌙 Dark Mode</span><span id="drThemeSt">ON</span></button>
+      <button class="drawer-item" onclick="toggleAutoRefresh()"><span>↻ Auto Refresh (10 min)</span><span id="drAutoSt">ON</span></button>
+      <button class="drawer-item" onclick="toggleSinkUsed()"><span>↓ Used news neeche</span><span id="drSinkSt">OFF</span></button>
+      <button class="drawer-item" onclick="toggleAutoCleanUsed()"><span>🧹 7-din Auto Clean Used</span><span id="drCleanSt">ON</span></button>
+      <div class="drawer-sep"></div>
+      <button class="drawer-item" onclick="closeDrawer(); openAlertsModal();"><span>🔔 Keyword Breaking Alerts</span><span id="drAlertSt">OFF</span></button>
+      <button class="drawer-item" onclick="closeDrawer(); openCitiesModal();"><span>📍 Pinned Cities</span><span id="drCityCnt">3</span></button>
+      <button class="drawer-item" onclick="closeDrawer(); openBlockedModal();"><span>🚫 Blocked Channels</span><span id="drBlkCnt">0</span></button>
+      <button class="drawer-item" onclick="closeDrawer(); openStatusModal();"><span>📡 Live Channel Status</span><span>→</span></button>
+      <button class="drawer-item" onclick="closeDrawer(); openBackupModal();"><span>💾 Backup & Restore</span><span>→</span></button>
+      <button class="drawer-item" onclick="closeDrawer(); checkAppUpdate();"><span>🚀 Check for Update</span><span id="drAppVer">v3.0.0</span></button>
+      <button class="drawer-item" style="color:#ef4444;" onclick="closeDrawer(); clearCache();"><span>🗑️ Clear Cache & Reload</span></button>
+    </div>
+  </aside>
+
+  <!-- LOCATION MODAL -->
+  <div id="locModal" class="modal-bg" onclick="if(event.target===this) closeModal('locModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title">📍 State / Area Chunein</div><button class="sheet-x" onclick="closeModal('locModal')">✕</button></div>
+      <div class="sheet-body"><div class="pick-list" id="locList"></div></div></div>
+  </div>
+
+  <!-- HOURS MODAL -->
+  <div id="hoursModal" class="modal-bg" onclick="if(event.target===this) closeModal('hoursModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title">⏱️ Kitne Ghante Ki News?</div><button class="sheet-x" onclick="closeModal('hoursModal')">✕</button></div>
+      <div class="sheet-body"><div class="pick-list" id="hoursList"></div></div></div>
+  </div>
+
+  <!-- BULK COPY MODAL -->
+  <div id="copyModal" class="modal-bg" onclick="if(event.target===this) closeModal('copyModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title">📋 Bulk Copy News</div><button class="sheet-x" onclick="closeModal('copyModal')">✕</button></div>
+      <div class="sheet-body"><div class="pick-list">
+        <button class="pick-item" onclick="doBulkCopy(15, false, false)"><span>Top 15 Headlines</span><span>Copy →</span></button>
+        <button class="pick-item" onclick="doBulkCopy(15, false, true)"><span>Top 15 Video Pack (+Hashtags)</span><span>Copy →</span></button>
+        <button class="pick-item" onclick="doBulkCopy(50, false, false)"><span>Top 50 Headlines</span><span>Copy →</span></button>
+        <button class="pick-item" onclick="doBulkCopy(9999, false, false)"><span>Sabhi Headlines</span><span>Copy →</span></button>
+        <button class="pick-item" onclick="doBulkCopy(9999, true, false)"><span>Sirf Unused Headlines</span><span>Copy →</span></button>
+      </div></div></div>
+  </div>
+
+  <!-- DIGEST MODAL -->
+  <div id="digestModal" class="modal-bg" onclick="if(event.target===this) closeModal('digestModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title">📋 6-Hour Viral Digest (Top 10)</div><button class="sheet-x" onclick="closeModal('digestModal')">✕</button></div>
+      <div class="sheet-body">
+        <div id="digestList"></div>
+        <div class="reader-btns" style="margin-top:10px;">
+          <button class="r-btn" style="background:var(--green);color:#fff;" onclick="copyDigest()">📋 Copy Full Digest</button>
+          <button class="r-btn" style="background:var(--accent);color:#fff;" onclick="speakDigest()">🔊 Suno Digest</button>
+        </div>
+      </div></div>
+  </div>
+
+  <!-- READER MODAL -->
+  <div id="readerModal" class="modal-bg" onclick="if(event.target===this) closeModal('readerModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title" id="readerChannel">📰 News Reader</div><button class="sheet-x" onclick="stopTts(); closeModal('readerModal')">✕</button></div>
+      <div class="sheet-body">
+        <img id="readerImg" class="reader-photo hidden" src="" alt="" />
+        <h2 class="reader-headline" id="readerHeadline"></h2>
+        <div class="reader-meta" id="readerMeta"></div>
+        <div class="reader-text" id="readerText">Loading full news...</div>
+        <div class="reader-btns">
+          <button class="r-btn" style="background:var(--green);color:#fff;" onclick="copyReaderText()">📋 Copy Pura Text</button>
+          <button class="r-btn" id="readerTtsBtn" style="background:#7c3aed;color:#fff;" onclick="toggleReaderTts()">🔊 Suno (Hindi)</button>
+          <button class="r-btn" style="background:#f59e0b;color:#090d14;" onclick="copyCaptionPack(state.readerArticleId)">#️⃣ Caption Pack</button>
+          <button class="r-btn" style="background:#3b82f6;color:#fff;" onclick="openReaderLink()">🌐 Open Original</button>
+          <button class="r-btn" id="readerDlBtn" style="background:#0f766e;color:#fff;" onclick="downloadReaderPhoto()">⬇ Photo Download</button>
+          <button class="r-btn" style="background:#475569;color:#fff;" onclick="shareReaderNews()">📤 Share News</button>
+        </div>
+      </div></div>
+  </div>
+
+  <!-- ALERTS MODAL -->
+  <div id="alertsModal" class="modal-bg" onclick="if(event.target===this) closeModal('alertsModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title">🔔 Breaking Keyword Alerts</div><button class="sheet-x" onclick="closeModal('alertsModal')">✕</button></div>
+      <div class="sheet-body">
+        <button class="pick-item" style="margin-bottom:12px;" onclick="toggleAlertsEnabled()">
+          <span>Alert Notifications</span><span id="alertToggleLbl">OFF</span>
+        </button>
+        <div class="tag-editor">
+          <input id="alertKwInput" type="text" placeholder="Keyword jodein (e.g. Yogi, Murder, Bharti)" onkeydown="if(event.key==='Enter') addAlertKw();" />
+          <button onclick="addAlertKw()">Add</button>
+        </div>
+        <div class="tag-cloud" id="alertKwCloud"></div>
+        <div style="font-size:12px;color:var(--text-dim);">Har 10-min auto refresh par nayi matching khabar aate hi notification aayega (Zero API).</div>
+      </div></div>
+  </div>
+
+  <!-- PINNED CITIES MODAL -->
+  <div id="citiesModal" class="modal-bg" onclick="if(event.target===this) closeModal('citiesModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title">📍 Pinned Cities</div><button class="sheet-x" onclick="closeModal('citiesModal')">✕</button></div>
+      <div class="sheet-body">
+        <div class="tag-editor">
+          <input id="cityAddInput" type="text" placeholder="Shehar jodein (e.g. Gorakhpur, Agra, Patna)" onkeydown="if(event.key==='Enter') addPinnedCity();" />
+          <button onclick="addPinnedCity()">Add</button>
+        </div>
+        <div class="tag-cloud" id="cityCloud"></div>
+      </div></div>
+  </div>
+
+  <!-- BLOCKED CHANNELS MODAL -->
+  <div id="blockedModal" class="modal-bg" onclick="if(event.target===this) closeModal('blockedModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title">🚫 Blocked / Muted Channels</div><button class="sheet-x" onclick="closeModal('blockedModal')">✕</button></div>
+      <div class="sheet-body">
+        <div class="tag-editor">
+          <input id="blkAddInput" type="text" placeholder="Channel mute karein (e.g. Facebook)" onkeydown="if(event.key==='Enter') addBlockedFromInput();" />
+          <button onclick="addBlockedFromInput()">Block</button>
+        </div>
+        <div class="tag-cloud" id="blkCloud"></div>
+        <div style="font-size:12px;color:var(--text-dim);">Kisi bhi card par 🚫 dabakar turant mute kar sakte hain.</div>
+      </div></div>
+  </div>
+
+  <!-- BACKUP MODAL -->
+  <div id="backupModal" class="modal-bg" onclick="if(event.target===this) closeModal('backupModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title">💾 Backup & Restore</div><button class="sheet-x" onclick="closeModal('backupModal')">✕</button></div>
+      <div class="sheet-body">
+        <div style="font-size:12.5px;color:var(--text-dim);">Apni Saved news, Use Ho Gayi list, VIP Alert Keywords, Pinned Cities aur Blocked Channels backup/restore karein:</div>
+        <textarea id="backupArea" class="backup-box" placeholder="Backup JSON yahan dikhega ya restore ke liye paste karein..."></textarea>
+        <div class="reader-btns">
+          <button class="r-btn" style="background:var(--accent);color:#fff;" onclick="doExportBackup()">📋 Export & Copy</button>
+          <button class="r-btn" style="background:var(--green);color:#fff;" onclick="doImportBackup()">↻ Restore JSON</button>
+        </div>
+      </div></div>
+  </div>
+
+  <!-- LIVE STATUS MODAL -->
+  <div id="statusModal" class="modal-bg" onclick="if(event.target===this) closeModal('statusModal')">
+    <div class="sheet"><div class="sheet-hdr"><div class="sheet-title">📡 Live RSS Channel Status</div><button class="sheet-x" onclick="closeModal('statusModal')">✕</button></div>
+      <div class="sheet-body">
+        <div id="statusSummary" style="font-size:13px;color:var(--text-dim);margin-bottom:9px;"></div>
+        <div id="statusList"></div>
+      </div></div>
+  </div>
+
+  <!-- LIGHTBOX -->
+  <div id="lightbox" class="lightbox" onclick="if(event.target===this) closeLightbox()">
+    <img id="lightboxImg" src="" alt="" />
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="r-btn" style="background:#10b981;color:#052e16;padding:10px 18px;" onclick="downloadLightbox()">⬇ Gallery Download</button>
+      <button class="r-btn" style="background:#334155;color:#fff;padding:10px 18px;" onclick="closeLightbox()">Band Karein</button>
+    </div>
+  </div>
+
+  <!-- KILL SWITCH / MAINTENANCE OVERLAY -->
+  <div id="killOverlay" class="kill-overlay">
+    <div style="font-size:48px;margin-bottom:12px;">🔒</div>
+    <div id="killTitle" style="font-size:22px;font-weight:900;margin-bottom:8px;">App Abhi Band Hai</div>
+    <div id="killMsg" style="font-size:14.5px;color:#cbd5e1;line-height:1.55;max-width:340px;margin-bottom:18px;">Admin dwara maintenance chal raha hai.</div>
+    <div id="killContact" style="font-size:13px;color:#fbbf24;font-weight:700;margin-bottom:20px;"></div>
+    <button class="r-btn" style="background:#7c3aed;color:#fff;padding:12px 26px;font-size:14px;" onclick="checkAppUpdate()">↻ Dobara Check Karein</button>
+  </div>
+
+  <!-- IN-APP APK UPDATE MODAL -->
+  <div id="updateModal" class="modal-bg">
+    <div class="sheet">
+      <div class="sheet-hdr">
+        <div class="sheet-title" id="updTitle">🚀 Naya Update Available!</div>
+        <button class="sheet-x" id="updCloseBtn" onclick="closeModal('updateModal')">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div id="updMeta" style="font-size:13px;color:var(--amber);font-weight:800;margin-bottom:8px;"></div>
+        <div id="updChangelog" style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:11px;font-size:13.5px;line-height:1.55;white-space:pre-wrap;margin-bottom:10px;"></div>
+        <div id="updProgWrap" class="hidden">
+          <div class="upd-prog-track"><div class="upd-prog-fill" id="updProgFill"></div></div>
+          <div id="updProgTxt" style="font-size:12px;color:var(--text-dim);text-align:center;margin-bottom:10px;">Downloading 0%...</div>
+        </div>
+        <div class="reader-btns">
+          <button class="r-btn" id="updGoBtn" style="background:var(--green);color:#fff;grid-column:span 2;" onclick="startUpdateDownload()">⬇ Update Now</button>
+          <button class="r-btn" id="updLaterBtn" style="background:var(--btn-soft);color:var(--text);grid-column:span 2;" onclick="closeModal('updateModal')">Baad Me</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+  const LOCATIONS = [
+    "UP", "BIHAR", "DELHI", "RAJASTHAN", "MP", "JHARKHAND",
+    "HARIDWAR", "UTTARAKHAND", "PUNJAB", "HARYANA", "GUJARAT",
+    "NATIONAL", "WORLD"
+  ];
+  const HOUR_OPTIONS = [
+    { val: 1, label: "1h (Pichle 1 ghante)" },
+    { val: 6, label: "6h (Pichle 6 ghante)" },
+    { val: 12, label: "12h (Pichle 12 ghante)" },
+    { val: 24, label: "24h (Aaj / Last 24 hrs)" },
+    { val: 48, label: "48h (Last 2 din)" },
+    { val: 168, label: "ALL (Last 7 din)" }
+  ];
+
+  const state = {
+    articles: [], byId: new Map(), statuses: [],
+    savedMap: {}, usedMap: {},
+    location: "UP", hours: 24, topic: "trending", keyword: "", activeCity: "",
+    specialMode: "", sortBy: "latest", verifiedOnly: false, unusedOnly: false,
+    selectMode: false, selectedIds: new Set(),
+    theme: "dark", showPhotos: true, autoRefresh: true, sinkUsed: false, autoCleanUsed: true,
+    alertsEnabled: false, fontSize: 18,
+    blockedChannels: [], pinnedCities: ["Lucknow", "Kanpur", "Varanasi"], alertKeywords: [],
+    isFetching: false, visibleLimit: 50, filtered: [],
+    speakingId: "", pendingCopyFullId: null, readerArticleId: null,
+    lightboxUrl: "", lightboxTitle: ""
+  };
+
+  const hasNative = () => typeof window.AndroidBridge !== "undefined";
+
+  function toast(msg, kind = "") {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.className = "toast show" + (kind ? " " + kind : "");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2500);
+  }
+  function escHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]);
+  }
+  function escAttr(s) {
+    return String(s || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+  }
+  function relTime(ms) {
+    if (!ms) return "Aaj";
+    const min = Math.floor(Math.max(0, Date.now() - ms) / 60000);
+    if (min < 1) return "Abhi-abhi";
+    if (min < 60) return `${min}m pehle`;
+    const hr = Math.floor(min / 60);
+    return hr < 24 ? `${hr}h pehle` : `${Math.floor(hr / 24)}d pehle`;
+  }
+
+  function applySettingsUi() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    document.documentElement.style.setProperty("--headline-size", state.fontSize + "px");
+    document.getElementById("fontSlider").value = state.fontSize;
+    document.getElementById("fontVal").textContent = state.fontSize;
+    document.getElementById("themeToggleBtn").textContent = state.theme === "dark" ? "☀️" : "🌙";
+    document.getElementById("drThemeSt").textContent = state.theme === "dark" ? "ON" : "OFF";
+    document.getElementById("photoToggleBtn").classList.toggle("active", state.showPhotos);
+    document.getElementById("drPhotoSt").textContent = state.showPhotos ? "ON" : "OFF";
+    document.getElementById("drAutoSt").textContent = state.autoRefresh ? "ON" : "OFF";
+    document.getElementById("drSinkSt").textContent = state.sinkUsed ? "ON" : "OFF";
+    document.getElementById("drCleanSt").textContent = state.autoCleanUsed ? "ON" : "OFF";
+    document.getElementById("drAlertSt").textContent = state.alertsEnabled ? "ON" : "OFF";
+    document.getElementById("alertToggleLbl").textContent = state.alertsEnabled ? "✅ ON" : "OFF";
+    document.getElementById("drCityCnt").textContent = state.pinnedCities.length;
+    document.getElementById("drBlkCnt").textContent = state.blockedChannels.length;
+    renderCityStrip();
+  }
+
+  function savePrefs() {
+    if (!hasNative()) return;
+    window.AndroidBridge.savePrefsJson(JSON.stringify({
+      theme: state.theme, showPhotos: state.showPhotos, autoRefresh: state.autoRefresh,
+      sinkUsed: state.sinkUsed, verifiedOnly: state.verifiedOnly, autoCleanUsed: state.autoCleanUsed,
+      alertsEnabled: state.alertsEnabled, fontSize: state.fontSize,
+      blockedChannels: state.blockedChannels, pinnedCities: state.pinnedCities, alertKeywords: state.alertKeywords
+    }));
+  }
+
+  function updateCounters() {
+    state.byId.clear();
+    for (const a of state.articles) state.byId.set(a.id, a);
+    const savedCnt = Object.keys(state.savedMap).filter(k => state.savedMap[k]).length;
+    const usedCnt = Object.keys(state.usedMap).filter(k => state.usedMap[k]).length;
+    document.getElementById("drAllCnt").textContent = state.articles.length;
+    document.getElementById("drSavedCnt").textContent = savedCnt;
+    document.getElementById("drUsedCnt").textContent = usedCnt;
+    const badge = document.getElementById("starBadge");
+    badge.textContent = savedCnt;
+    badge.classList.toggle("hidden", savedCnt === 0);
+  }
+
+  function renderCityStrip() {
+    const strip = document.getElementById("cityStrip");
+    if (!state.pinnedCities.length) { strip.classList.add("hidden"); return; }
+    strip.classList.remove("hidden");
+    strip.innerHTML = `<button class="city-chip ${!state.activeCity?'active':''}" onclick="pickCity('')">📍 All</button>` +
+      state.pinnedCities.map(c =>
+        `<button class="city-chip ${state.activeCity===c?'active':''}" onclick="pickCity('${escAttr(c)}')">📌 ${escHtml(c)}</button>`
+      ).join("");
+  }
+
+  function pickCity(city) {
+    state.activeCity = state.activeCity === city ? "" : city;
+    renderCityStrip();
+    renderList(true);
+  }
+
+  // === NATIVE CALLBACKS ===
+  window.onNativeInit = function(jsonStr) {
+    try {
+      const d = JSON.parse(jsonStr);
+      state.articles = Array.isArray(d.articles) ? d.articles : [];
+      state.theme = d.theme || "dark";
+      state.showPhotos = d.showPhotos !== false;
+      state.autoRefresh = d.autoRefresh !== false;
+      state.sinkUsed = !!d.sinkUsed;
+      state.verifiedOnly = !!d.verifiedOnly;
+      state.autoCleanUsed = d.autoCleanUsed !== false;
+      state.alertsEnabled = !!d.alertsEnabled;
+      state.fontSize = d.fontSize || 18;
+      state.location = d.location || "UP";
+      state.hours = d.hours || 24;
+      state.savedMap = d.savedMap || {};
+      state.usedMap = d.usedMap || {};
+      state.blockedChannels = Array.isArray(d.blockedChannels) ? d.blockedChannels : [];
+      state.pinnedCities = Array.isArray(d.pinnedCities) ? d.pinnedCities : ["Lucknow", "Kanpur", "Varanasi"];
+      state.alertKeywords = Array.isArray(d.alertKeywords) ? d.alertKeywords : [];
+      document.getElementById("locLabel").textContent = state.location;
+      document.getElementById("hoursLabel").textContent = state.hours >= 168 ? "ALL" : String(state.hours);
+      document.getElementById("verifiedBtn").classList.toggle("v-active", state.verifiedOnly);
+      applySettingsUi();
+      updateCounters();
+      renderList(true);
+    } catch (e) {}
+  };
+
+  window.onFetchState = function(fetching) {
+    state.isFetching = !!fetching;
+    document.getElementById("syncBar").classList.toggle("active", state.isFetching);
+    document.getElementById("searchBtn").innerHTML = state.isFetching ? "<span>⏳</span><span>SEARCHING...</span>" : "<span>🔍</span><span>SEARCH NEWS</span>";
+    if (fetching) document.getElementById("syncBarFill").style.width = "16%";
+    else document.getElementById("ptrBar").classList.remove("visible");
+  };
+
+  window.onNewsBatch = function(batch, done, total) {
+    if (!Array.isArray(batch)) return;
+    document.getElementById("syncBarFill").style.width = Math.min(96, Math.round((done / Math.max(1, total)) * 100)) + "%";
+    const oldImgs = new Map();
+    for (const old of state.articles) if (old.imageUrl) oldImgs.set(old.id, old.imageUrl);
+    for (const a of batch) if (!a.imageUrl && oldImgs.has(a.id)) a.imageUrl = oldImgs.get(a.id);
+    state.articles = batch;
+    updateCounters();
+    renderList(false);
+  };
+
+  window.onNewsComplete = function(finalList, statuses) {
+    state.isFetching = false;
+    document.getElementById("syncBar").classList.remove("active");
+    document.getElementById("ptrBar").classList.remove("visible");
+    document.getElementById("searchBtn").innerHTML = "<span>🔍</span><span>SEARCH NEWS</span>";
+    if (Array.isArray(finalList)) {
+      const oldImgs = new Map();
+      for (const old of state.articles) if (old.imageUrl) oldImgs.set(old.id, old.imageUrl);
+      for (const a of finalList) if (!a.imageUrl && oldImgs.has(a.id)) a.imageUrl = oldImgs.get(a.id);
+      state.articles = finalList;
+      updateCounters();
+    }
+    if (Array.isArray(statuses)) state.statuses = statuses;
+    renderList(false);
+  };
+
+  window.onImageResolved = function(articleId, imageUrl) {
+    const art = state.byId.get(articleId);
+    if (art) art.imageUrl = imageUrl;
+    if (state.readerArticleId === articleId && imageUrl) {
+      const ri = document.getElementById("readerImg");
+      ri.src = imageUrl; ri.classList.remove("hidden");
+      document.getElementById("readerDlBtn").classList.remove("hidden");
+    }
+    if (!state.showPhotos || !imageUrl) return;
+    const card = document.getElementById("card-" + articleId);
+    if (card && !card.querySelector(".card-photo-wrap")) {
+      const w = document.createElement("div");
+      w.className = "card-photo-wrap";
+      w.innerHTML = `<img class="card-photo" loading="lazy" src="${escHtml(imageUrl)}" onclick="previewPhoto('${escAttr(articleId)}')" onerror="this.closest('.card-photo-wrap').remove()" />
+        <button class="card-photo-dl" onclick="downloadCardPhoto('${escAttr(articleId)}')">⬇ Photo</button>`;
+      card.insertBefore(w, card.firstChild);
+    }
+  };
+
+  window.onFullTextReady = function(articleId, text, mode, realUrl, ok) {
+    const art = state.byId.get(articleId);
+    if (art) {
+      if (text && text.length > (art.fullText || "").length) art.fullText = text;
+      if (realUrl && !realUrl.includes("news.google.com")) { art.link = realUrl; art.isGoogleNews = false; }
+    }
+    if (mode === "copy" && state.pendingCopyFullId === articleId) {
+      state.pendingCopyFullId = null;
+      nativeCopy((art ? art.title + "\n\n" : "") + (text || (art ? art.summary : "")), "Full News");
+      toast(ok ? "Puri news copy ho gayi ✓" : "Headline copy hui (full ke liye READ dabao)", ok ? "ok" : "");
+    }
+    if (mode === "reader" && state.readerArticleId === articleId) {
+      const box = document.getElementById("readerText");
+      box.textContent = (ok && text && text.length > 80)
+        ? text
+        : ((art && art.summary ? art.summary + "\n\n" : "") + "Poora article padhne ke liye 'Open Original' dabayein.");
+    }
+  };
+
+  window.onTtsState = function(speaking, uttId) {
+    state.speakingId = speaking ? uttId : "";
+    document.querySelectorAll(".act-tts").forEach(b => {
+      const active = speaking && b.dataset.id === uttId;
+      b.classList.toggle("speaking", active);
+      b.textContent = active ? "⏹" : "🔊";
+    });
+    const rbtn = document.getElementById("readerTtsBtn");
+    if (rbtn) rbtn.textContent = (speaking && uttId === state.readerArticleId) ? "⏹ Roko" : "🔊 Suno (Hindi)";
+  };
+
+  window.onPhotoDownloadDone = function(resStr) {
+    try {
+      const res = JSON.parse(resStr);
+      toast(res.ok ? `Gallery me save ho gayi ✓ (${res.width}×${res.height})` : (res.error || "Download fail"), res.ok ? "ok" : "err");
+    } catch (e) { toast("Download fail", "err"); }
+  };
+
+  window.handleNativeBack = function() {
+    if (document.getElementById("killOverlay").classList.contains("open")) return true;
+    if (document.getElementById("updateModal").classList.contains("open")) {
+      if (!remoteState.forceUpdate) closeModal("updateModal");
+      return true;
+    }
+    if (document.getElementById("lightbox").classList.contains("open")) { closeLightbox(); return true; }
+    for (const id of ["readerModal","copyModal","digestModal","hoursModal","locModal","alertsModal","citiesModal","blockedModal","backupModal","statusModal"]) {
+      if (document.getElementById(id).classList.contains("open")) { stopTts(); closeModal(id); return true; }
+    }
+    if (document.getElementById("drawer").classList.contains("open")) { closeDrawer(); return true; }
+    if (state.selectMode) { toggleSelectMode(); return true; }
+    if (state.specialMode) { exitSpecialMode(); return true; }
+    return false;
+  };
+
+  // === FILTERING & SORTING ===
+  function isBlocked(ch) {
+    const low = (ch || "").toLowerCase();
+    return state.blockedChannels.some(b => low.includes(b.toLowerCase()));
+  }
+
+  function computeFiltered() {
+    let list = [];
+    if (state.specialMode === "saved") {
+      for (const id of Object.keys(state.savedMap)) {
+        const v = state.savedMap[id];
+        if (v && typeof v === "object") list.push(v);
+      }
+    } else if (state.specialMode === "used") {
+      list = state.articles.filter(a => !!state.usedMap[a.id]);
+    } else if (state.topic === "top15") {
+      const pick5 = pred => [...state.articles.filter(a => !isBlocked(a.channel) && pred(a))]
+        .sort((a, b) => (b.viralScore || 0) - (a.viralScore || 0) || b.pubTimeMs - a.pubTimeMs).slice(0, 5);
+      const seen = new Set();
+      const up5 = pick5(a => a.location === "UP");
+      const nat5 = pick5(a => a.location === "NATIONAL" && a.topic !== "crime");
+      const cr5 = pick5(a => a.topic === "crime");
+      for (let i = 0; i < 5; i++) for (const x of [up5[i], nat5[i], cr5[i]]) {
+        if (x && !seen.has(x.id)) { seen.add(x.id); list.push(x); }
+      }
+    } else {
+      list = state.articles.filter(a => !isBlocked(a.channel));
+      if (state.verifiedOnly) list = list.filter(a => a.isVerified);
+      if (state.activeCity) {
+        const cl = state.activeCity.toLowerCase();
+        list = list.filter(a => (a.title + " " + (a.summary || "")).toLowerCase().includes(cl));
+      }
+      const kw = state.keyword.trim().toLowerCase();
+      if (kw) {
+        list = list.filter(a => `${a.title} ${a.summary || ""} ${a.channel}`.toLowerCase().includes(kw));
+      } else {
+        if (state.topic === "breaking") {
+          list = list.filter(a => a.topic === "breaking" || (Date.now() - (a.pubTimeMs || 0)) <= 6 * 3600000);
+        } else if (state.topic !== "trending") {
+          const ex = list.filter(a => a.topic === state.topic);
+          if (ex.length > 0) list = ex;
+        }
+      }
+      if (!kw && state.hours < 168) {
+        const cutoff = Date.now() - state.hours * 3600000;
+        const recent = list.filter(a => !a.pubTimeMs || a.pubTimeMs >= cutoff);
+        if (recent.length >= 10) list = recent;
+      }
+    }
+
+    if (state.unusedOnly && state.specialMode !== "used") {
+      list = list.filter(a => !state.usedMap[a.id]);
+    }
+
+    if (state.topic !== "top15" || state.specialMode) {
+      list.sort((a, b) => {
+        if (state.sinkUsed && state.specialMode !== "used") {
+          const ua = state.usedMap[a.id] ? 1 : 0, ub = state.usedMap[b.id] ? 1 : 0;
+          if (ua !== ub) return ua - ub;
+        }
+        if (state.sortBy === "viral") {
+          const dv = (b.viralScore || 0) - (a.viralScore || 0);
+          if (dv !== 0) return dv;
+        }
+        return (b.pubTimeMs || 0) - (a.pubTimeMs || 0);
+      });
+    }
+    return list;
+  }
+
+  function renderList(resetLimit) {
+    if (resetLimit) state.visibleLimit = 50;
+    state.filtered = computeFiltered();
+    document.getElementById("foundText").innerHTML = `⚡ Found <span>${state.filtered.length}</span> News...`;
+    const el = document.getElementById("newsList");
+    if (!state.filtered.length) {
+      el.innerHTML = `<div class="empty-box"><div style="font-size:15.5px;font-weight:800;color:var(--text);margin-bottom:5px;">${state.isFetching ? "Fresh Hindi news load ho rahi hai..." : "Koi news nahi mili"}</div><div>${state.isFetching ? "Kuch second rukiye..." : "SEARCH NEWS dabayein ya filter clear karein."}</div></div>`;
+      document.getElementById("loadMoreBtn").classList.add("hidden");
+      return;
+    }
+    const slice = state.filtered.slice(0, state.visibleLimit);
+    el.innerHTML = slice.map(renderCard).join("");
+    bindSwipeGestures();
+
+    if (hasNative() && state.showPhotos) {
+      const miss = slice.filter(a => !a.imageUrl && !a.isGoogleNews).map(a => a.id);
+      if (miss.length) window.AndroidBridge.resolveImageForIds(JSON.stringify(miss));
+    }
+    const rem = state.filtered.length - slice.length;
+    const more = document.getElementById("loadMoreBtn");
+    if (rem > 0) { more.textContent = `Aur ${rem} News Dikhao ↓`; more.classList.remove("hidden"); }
+    else more.classList.add("hidden");
+  }
+
+  function loadMoreCards() { state.visibleLimit += 50; renderList(false); }
+
+  window.addEventListener("scroll", () => {
+    if (state.visibleLimit >= state.filtered.length) return;
+    if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 800) {
+      const start = document.getElementById("newsList").children.length;
+      state.visibleLimit += 40;
+      const extra = state.filtered.slice(start, state.visibleLimit);
+      if (extra.length) {
+        document.getElementById("newsList").insertAdjacentHTML("beforeend", extra.map(renderCard).join(""));
+        bindSwipeGestures();
+        if (hasNative() && state.showPhotos) {
+          const miss = extra.filter(a => !a.imageUrl && !a.isGoogleNews).map(a => a.id);
+          if (miss.length) window.AndroidBridge.resolveImageForIds(JSON.stringify(miss));
+        }
+      }
+      const rem = state.filtered.length - state.visibleLimit;
+      const more = document.getElementById("loadMoreBtn");
+      if (rem > 0) more.textContent = `Aur ${rem} News Dikhao ↓`; else more.classList.add("hidden");
+    }
+  });
+
+  function renderCard(a) {
+    const isSaved = !!state.savedMap[a.id];
+    const isUsed = !!state.usedMap[a.id];
+    const isSel = state.selectedIds.has(a.id);
+    const dup = (a.alsoIn && a.alsoIn.length) ? a.alsoIn.length : 0;
+    const isHot = (a.viralScore || 0) >= 62 || dup >= 2;
+    const isSpk = state.speakingId === a.id;
+    const sid = escAttr(a.id);
+
+    const photoHtml = (state.showPhotos && a.imageUrl)
+      ? `<div class="card-photo-wrap">
+           <img class="card-photo" loading="lazy" src="${escHtml(a.imageUrl)}" onclick="previewPhoto('${sid}')" onerror="this.closest('.card-photo-wrap').remove()" />
+           ${isHot ? `<div class="viral-overlay">🔥 HIGH VIRAL</div>` : ""}
+           <button class="card-photo-dl" onclick="downloadCardPhoto('${sid}')">⬇ Photo</button>
+         </div>` : "";
+
+    const sumLine = a.summary && a.summary !== a.title ? `${escHtml(a.summary)} — <b>${escHtml(a.channel)}</b>` : `— ${escHtml(a.channel)}`;
+
+    return `
+      <div class="swipe-shell" data-id="${escHtml(a.id)}">
+        <div class="swipe-bg"><span>★ SAVE</span><span>USED ✓</span></div>
+        <article class="news-card ${isUsed ? "is-used" : ""} ${isSel ? "is-selected" : ""}" id="card-${escHtml(a.id)}">
+          ${photoHtml}
+          <div class="card-inner">
+            <div class="card-meta-top">
+              <div class="meta-tags">
+                ${state.selectMode ? `<button class="sel-chk ${isSel ? "checked" : ""}" onclick="toggleSelectItem('${sid}')">${isSel ? "✓" : ""}</button>` : ""}
+                <span class="tag-ch">${escHtml(a.channel)}${a.isVerified ? " ✓" : ""}</span>
+                <span class="tag-time">${relTime(a.pubTimeMs)}</span>
+                ${!photoHtml && isHot ? `<span class="tag-viral">🔥 VIRAL</span>` : ""}
+                ${dup > 0 ? `<span class="tag-dup">+${dup} aur</span>` : ""}
+                ${isUsed ? `<span class="tag-used">✓ USED</span>` : ""}
+              </div>
+              <div class="top-toggles">
+                <button class="tog-btn ${isSaved ? "saved" : ""}" onclick="toggleSave('${sid}')">${isSaved ? "★" : "☆"}</button>
+                <button class="tog-btn ${isUsed ? "used" : ""}" onclick="toggleUsed('${sid}')">${isUsed ? "✓" : "○"}</button>
+                <button class="tog-btn" onclick="muteChannel('${escAttr(a.channel)}')" title="Mute Channel">🚫</button>
+              </div>
+            </div>
+            <h2 class="headline" onclick="${state.selectMode ? `toggleSelectItem('${sid}')` : `openReader('${sid}')`}">${escHtml(a.title)}</h2>
+            <p class="channel-line">${sumLine}</p>
+            <div class="card-actions">
+              <button class="act-ghost" onclick="copyHeadline('${sid}')">📋</button>
+              <button class="act-ghost" onclick="copyFullText('${sid}')">📄 Text</button>
+              <button class="act-ghost" onclick="copyCaptionPack('${sid}')">#️⃣ Tag</button>
+              <button class="act-ghost act-tts ${isSpk ? "speaking" : ""}" data-id="${escHtml(a.id)}" onclick="toggleSpeakCard('${sid}')">${isSpk ? "⏹" : "🔊"}</button>
+              <button class="act-read" onclick="openReader('${sid}')">READ 👉</button>
+            </div>
+          </div>
+        </article>
+      </div>`;
+  }
+
+  // === SWIPE GESTURES + PULL TO REFRESH ===
+  function bindSwipeGestures() {
+    document.querySelectorAll(".swipe-shell:not([data-bound])").forEach(shell => {
+      shell.dataset.bound = "1";
+      const card = shell.querySelector(".news-card");
+      const id = shell.dataset.id;
+      let startX = 0, startY = 0, dx = 0, locked = false;
+      card.addEventListener("touchstart", e => {
+        if (state.selectMode) return;
+        startX = e.touches[0].clientX; startY = e.touches[0].clientY; dx = 0; locked = false;
+      }, { passive: true });
+      card.addEventListener("touchmove", e => {
+        if (state.selectMode) return;
+        const cx = e.touches[0].clientX - startX;
+        const cy = e.touches[0].clientY - startY;
+        if (!locked && Math.abs(cy) > 12 && Math.abs(cy) > Math.abs(cx)) return;
+        if (Math.abs(cx) > 18) {
+          locked = true; dx = cx;
+          card.style.transition = "none";
+          card.style.transform = `translateX(${Math.max(-110, Math.min(110, cx))}px)`;
+          shell.classList.add("swiping");
+        }
+      }, { passive: true });
+      card.addEventListener("touchend", () => {
+        if (!locked) return;
+        card.style.transition = "transform 0.18s ease";
+        card.style.transform = "";
+        shell.classList.remove("swiping");
+        if (dx > 82) toggleSave(id);
+        else if (dx < -82) toggleUsed(id);
+        dx = 0; locked = false;
+      }, { passive: true });
+    });
+  }
+
+  let ptrStartY = 0, ptrActive = false;
+  window.addEventListener("touchstart", e => {
+    if (window.scrollY <= 2) ptrStartY = e.touches[0].clientY;
+    else ptrStartY = 0;
+  }, { passive: true });
+  window.addEventListener("touchmove", e => {
+    if (!ptrStartY || state.isFetching) return;
+    const dy = e.touches[0].clientY - ptrStartY;
+    if (dy > 65 && window.scrollY <= 2) {
+      ptrActive = true;
+      document.getElementById("ptrBar").classList.add("visible");
+      document.getElementById("ptrBar").textContent = "↻ Chhod dein — fresh news reload hogi!";
+    }
+  }, { passive: true });
+  window.addEventListener("touchend", () => {
+    if (ptrActive) {
+      ptrActive = false; ptrStartY = 0;
+      document.getElementById("ptrBar").textContent = "⏳ Fresh news aa rahi hai...";
+      runSearchNews();
+    }
+  }, { passive: true });
+
+  // === MULTI-SELECT ===
+  function toggleSelectMode() {
+    state.selectMode = !state.selectMode;
+    if (!state.selectMode) state.selectedIds.clear();
+    document.getElementById("selectModeBtn").classList.toggle("active", state.selectMode);
+    document.getElementById("selBar").classList.toggle("open", state.selectMode);
+    document.getElementById("selCount").textContent = `${state.selectedIds.size} Selected`;
+    renderList(false);
+  }
+  function toggleSelectItem(id) {
+    if (state.selectedIds.has(id)) state.selectedIds.delete(id); else state.selectedIds.add(id);
+    document.getElementById("selCount").textContent = `${state.selectedIds.size} Selected`;
+    const card = document.getElementById("card-" + id);
+    if (card) {
+      const sel = state.selectedIds.has(id);
+      card.classList.toggle("is-selected", sel);
+      const chk = card.querySelector(".sel-chk");
+      if (chk) { chk.classList.toggle("checked", sel); chk.textContent = sel ? "✓" : ""; }
+    }
+  }
+  function selectedArticles() {
+    return Array.from(state.selectedIds).map(id => state.byId.get(id) || state.savedMap[id]).filter(Boolean);
+  }
+  function buildHashtags(a) {
+    const tags = new Set(["#HindiNews", "#BreakingNews"]);
+    if (a.location) tags.add("#" + a.location.replace(/\s+/g, "") + "News");
+    if (a.topic && a.topic !== "trending") tags.add("#" + a.topic.charAt(0).toUpperCase() + a.topic.slice(1));
+    if (state.activeCity) tags.add("#" + state.activeCity.replace(/\s+/g, ""));
+    return Array.from(tags).slice(0, 5).join(" ");
+  }
+  function copySelected(withTags) {
+    const arr = selectedArticles();
+    if (!arr.length) return toast("Pehle news tick karein", "err");
+    const txt = arr.map((a, i) => withTags
+      ? `${i + 1}. ${a.title}\n   Source: ${a.channel}\n   ${buildHashtags(a)}`
+      : `${i + 1}. ${a.title}`
+    ).join("\n\n");
+    nativeCopy(txt, "Selected News");
+    toast(`${arr.length} selected news copy ho gayin ✓`, "ok");
+  }
+  function markSelectedUsed() {
+    const arr = selectedArticles();
+    if (!arr.length) return;
+    for (const a of arr) state.usedMap[a.id] = Date.now();
+    persistUserMaps(); updateCounters(); toggleSelectMode();
+    toast(`${arr.length} news Use Ho Gayi mark ✓`, "ok");
+  }
+  function saveSelectedAll() {
+    const arr = selectedArticles();
+    if (!arr.length) return;
+    for (const a of arr) state.savedMap[a.id] = a;
+    persistUserMaps(); updateCounters(); toggleSelectMode();
+    toast(`${arr.length} news Saved me add ★`, "ok");
+  }
+
+  // === ACTIONS ===
+  function selectTopic(topic) {
+    state.specialMode = "";
+    document.getElementById("modeBanner").classList.add("hidden");
+    state.topic = topic;
+    document.querySelectorAll(".cat-chip[data-topic]").forEach(c => c.classList.toggle("active", c.dataset.topic === topic));
+    renderList(true);
+    if (["naukri","crime","cricket","tech","politics"].includes(topic) && hasNative() && !state.isFetching) {
+      window.AndroidBridge.searchNews(state.location, state.hours, topic, state.keyword);
+    }
+  }
+  function setSort(mode) {
+    state.sortBy = mode;
+    document.getElementById("sortLatestBtn").classList.toggle("active", mode === "latest");
+    document.getElementById("sortViralBtn").classList.toggle("active", mode === "viral");
+    renderList(true);
+  }
+  function toggleVerifiedOnly() {
+    state.verifiedOnly = !state.verifiedOnly;
+    document.getElementById("verifiedBtn").classList.toggle("v-active", state.verifiedOnly);
+    savePrefs(); renderList(true);
+  }
+  function toggleUnusedOnly() {
+    state.unusedOnly = !state.unusedOnly;
+    document.getElementById("unusedBtn").classList.toggle("active", state.unusedOnly);
+    renderList(true);
+  }
+  function onKwInput(val) {
+    state.keyword = val;
+    document.getElementById("kwClear").style.display = val.trim() ? "flex" : "none";
+    renderList(true);
+  }
+  function clearKw() { document.getElementById("kwInput").value = ""; onKwInput(""); }
+  function runSearchNews() {
+    state.specialMode = "";
+    document.getElementById("modeBanner").classList.add("hidden");
+    if (hasNative()) window.AndroidBridge.searchNews(state.location, state.hours, state.topic, state.keyword);
+  }
+  function openSpecialMode(mode) {
+    state.specialMode = mode;
+    document.getElementById("modeBanner").classList.remove("hidden");
+    document.getElementById("modeBannerText").textContent = mode === "saved" ? "⭐ Saved News" : "✓ Use Ho Gayi News";
+    renderList(true); window.scrollTo({ top: 0, behavior: "auto" });
+  }
+  function exitSpecialMode() {
+    state.specialMode = "";
+    document.getElementById("modeBanner").classList.add("hidden");
+    renderList(true);
+  }
+
+  function nativeCopy(text, label) {
+    if (hasNative()) window.AndroidBridge.copyText(text, label);
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+  }
+  function copyHeadline(id) {
+    const a = state.byId.get(id) || state.savedMap[id];
+    if (!a) return;
+    nativeCopy(a.title, "Headline"); toast("Headline copy ✓", "ok");
+  }
+  function copyCaptionPack(id) {
+    const a = state.byId.get(id) || state.savedMap[id];
+    if (!a) return;
+    const sum = (a.summary && a.summary !== a.title) ? `\n\n${a.summary}` : "";
+    const txt = `${a.title}${sum}\n\nCredit: ${a.channel}\n${buildHashtags(a)}`;
+    nativeCopy(txt, "Caption Pack"); toast("Caption + Hashtags copy ✓", "ok");
+  }
+  function copyFullText(id) {
+    const a = state.byId.get(id) || state.savedMap[id];
+    if (!a) return;
+    if (a.fullText && a.fullText.length >= 280 && !a.isGoogleNews) {
+      nativeCopy(a.title + "\n\n" + a.fullText, "Full News"); toast("Puri news copy ✓", "ok"); return;
+    }
+    if (hasNative()) {
+      state.pendingCopyFullId = id;
+      toast("Real article fetch ho raha hai...");
+      window.AndroidBridge.fetchFullText(id, "copy");
+    }
+  }
+  function toggleSpeakCard(id) {
+    const a = state.byId.get(id) || state.savedMap[id];
+    if (!a || !hasNative()) return;
+    if (state.speakingId === id) { window.AndroidBridge.stopSpeech(); return; }
+    const txt = a.title + (a.summary && a.summary !== a.title ? "। " + a.summary : "");
+    window.AndroidBridge.speakText(txt, id);
+  }
+  function stopTts() { if (hasNative()) window.AndroidBridge.stopSpeech(); }
+  function toggleReaderTts() {
+    if (!state.readerArticleId || !hasNative()) return;
+    if (state.speakingId === state.readerArticleId) { stopTts(); return; }
+    const a = state.byId.get(state.readerArticleId);
+    const body = document.getElementById("readerText").textContent;
+    window.AndroidBridge.speakText((a ? a.title + "। " : "") + body, state.readerArticleId);
+  }
+
+  function downloadCardPhoto(id) {
+    const a = state.byId.get(id) || state.savedMap[id];
+    if (!a || !a.imageUrl) return toast("Photo available nahi hai", "err");
+    if (hasNative()) { toast("Gallery me download..."); window.AndroidBridge.downloadPhoto(a.imageUrl, a.title); }
+  }
+  function previewPhoto(id) {
+    const a = state.byId.get(id) || state.savedMap[id];
+    if (!a || !a.imageUrl) return;
+    state.lightboxUrl = a.imageUrl; state.lightboxTitle = a.title;
+    document.getElementById("lightboxImg").src = a.imageUrl;
+    document.getElementById("lightbox").classList.add("open");
+  }
+  function closeLightbox() { document.getElementById("lightbox").classList.remove("open"); }
+  function downloadLightbox() {
+    if (state.lightboxUrl && hasNative()) { toast("Gallery me download..."); window.AndroidBridge.downloadPhoto(state.lightboxUrl, state.lightboxTitle); }
+  }
+
+  function toggleSave(id) {
+    const a = state.byId.get(id) || state.savedMap[id];
+    if (state.savedMap[id]) { delete state.savedMap[id]; toast("Saved se hataya"); }
+    else if (a) { state.savedMap[id] = a; toast("Saved ★", "ok"); }
+    persistUserMaps(); updateCounters(); renderList(false);
+  }
+  function toggleUsed(id) {
+    if (state.usedMap[id]) { delete state.usedMap[id]; toast("Tick hataya"); }
+    else { state.usedMap[id] = Date.now(); toast("Use Ho Gayi ✓", "ok"); }
+    persistUserMaps(); updateCounters(); renderList(false);
+  }
+  function persistUserMaps() {
+    if (hasNative()) window.AndroidBridge.saveUserMaps(JSON.stringify(state.savedMap), JSON.stringify(state.usedMap));
+  }
+
+  function muteChannel(ch) {
+    if (!ch || state.blockedChannels.includes(ch)) return;
+    state.blockedChannels.push(ch);
+    savePrefs(); applySettingsUi(); renderList(false);
+    toast(`"${ch}" block ho gaya (Drawer se unblock karein)`);
+  }
+
+  // === BULK COPY & DIGEST ===
+  function openBulkCopyModal() { document.getElementById("copyModal").classList.add("open"); }
+  function doBulkCopy(limit, unusedOnly, withTags) {
+    let items = state.filtered.slice();
+    if (unusedOnly) items = items.filter(a => !state.usedMap[a.id]);
+    items = items.slice(0, limit);
+    if (!items.length) { closeModal("copyModal"); return toast("Copy karne ke liye news nahi hai", "err"); }
+    const txt = items.map((a, i) => withTags
+      ? `${i + 1}. ${a.title}\n   Source: ${a.channel}\n   ${buildHashtags(a)}`
+      : `${i + 1}. ${a.title}`
+    ).join("\n\n");
+    nativeCopy(txt, "Bulk News"); closeModal("copyModal");
+    toast(`${items.length} headlines copy ✓`, "ok");
+  }
+
+  function getDigestItems() {
+    const cutoff = Date.now() - 6 * 3600000;
+    const pool = state.articles.filter(a => !isBlocked(a.channel) && (!a.pubTimeMs || a.pubTimeMs >= cutoff));
+    return (pool.length >= 5 ? pool : state.articles.filter(a => !isBlocked(a.channel)))
+      .slice().sort((a, b) => (b.viralScore || 0) - (a.viralScore || 0) || b.pubTimeMs - a.pubTimeMs).slice(0, 10);
+  }
+  function openDigestModal() {
+    const items = getDigestItems();
+    document.getElementById("digestList").innerHTML = items.map((a, i) =>
+      `<div class="digest-item" onclick="closeModal('digestModal'); openReader('${escAttr(a.id)}')">
+        <div style="font-size:11px;color:var(--amber);font-weight:800;">#${i+1} • ${escHtml(a.channel)} • ${relTime(a.pubTimeMs)}</div>
+        <div style="font-size:15px;font-weight:800;margin-top:3px;line-height:1.42;">${escHtml(a.title)}</div>
+      </div>`
+    ).join("") || "Abhi news load ho rahi hai...";
+    document.getElementById("digestModal").classList.add("open");
+  }
+  function copyDigest() {
+    const items = getDigestItems();
+    const txt = "🔥 Pichle 6 Ghante Ki Top 10 Viral Khabrein:\n\n" +
+      items.map((a, i) => `${i + 1}. ${a.title} (${a.channel})`).join("\n\n");
+    nativeCopy(txt, "Digest"); toast("Top 10 Digest copy ✓", "ok");
+  }
+  function speakDigest() {
+    const items = getDigestItems();
+    if (!items.length || !hasNative()) return;
+    const txt = "पिछले छह घंटे की दस बड़ी खबरें। " + items.map((a, i) => `खबर नंबर ${i + 1}: ${a.title}`).join("। ");
+    window.AndroidBridge.speakText(txt, "digest");
+    toast("Digest suna rahe hain 🔊");
+  }
+
+  // === READER ===
+  function openReader(id) {
+    const a = state.byId.get(id) || state.savedMap[id];
+    if (!a) return;
+    state.readerArticleId = id;
+    document.getElementById("readerChannel").textContent = "📰 " + a.channel;
+    document.getElementById("readerHeadline").textContent = a.title;
+    document.getElementById("readerMeta").textContent = `${a.channel} • ${relTime(a.pubTimeMs)} • ${a.location} • Viral ${a.viralScore || 0}`;
+    const img = document.getElementById("readerImg");
+    if (a.imageUrl) { img.src = a.imageUrl; img.classList.remove("hidden"); document.getElementById("readerDlBtn").classList.remove("hidden"); }
+    else { img.classList.add("hidden"); document.getElementById("readerDlBtn").classList.add("hidden"); }
+    document.getElementById("readerText").textContent = (a.fullText && a.fullText.length >= 260 && !a.isGoogleNews)
+      ? a.fullText
+      : "Real article aur full Hindi text load ho raha hai...";
+    if (!(a.fullText && a.fullText.length >= 260 && !a.isGoogleNews) && hasNative()) {
+      window.AndroidBridge.fetchFullText(id, "reader");
+    }
+    document.getElementById("readerModal").classList.add("open");
+  }
+  function copyReaderText() {
+    const a = state.byId.get(state.readerArticleId) || state.savedMap[state.readerArticleId];
+    if (!a) return;
+    nativeCopy(a.title + "\n\n" + document.getElementById("readerText").textContent, "Full News");
+    toast("Puri news copy ✓", "ok");
+  }
+  function openReaderLink() {
+    const a = state.byId.get(state.readerArticleId) || state.savedMap[state.readerArticleId];
+    if (a && a.link && hasNative()) window.AndroidBridge.openUrl(a.link);
+  }
+  function downloadReaderPhoto() { downloadCardPhoto(state.readerArticleId); }
+  function shareReaderNews() {
+    const a = state.byId.get(state.readerArticleId) || state.savedMap[state.readerArticleId];
+    if (a && hasNative()) window.AndroidBridge.shareText(`${a.title}\n\n${a.channel}\n${a.link}`);
+  }
+
+  // === DRAWER SETTINGS ===
+  function openDrawer() { document.getElementById("drawerBg").classList.add("open"); document.getElementById("drawer").classList.add("open"); }
+  function closeDrawer() { document.getElementById("drawerBg").classList.remove("open"); document.getElementById("drawer").classList.remove("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+  function setFontSize(v) { state.fontSize = Number(v); applySettingsUi(); savePrefs(); }
+  function toggleTheme() { state.theme = state.theme === "dark" ? "light" : "dark"; applySettingsUi(); savePrefs(); }
+  function togglePhotos() { state.showPhotos = !state.showPhotos; applySettingsUi(); savePrefs(); renderList(false); }
+  function toggleAutoRefresh() { state.autoRefresh = !state.autoRefresh; applySettingsUi(); savePrefs(); }
+  function toggleSinkUsed() { state.sinkUsed = !state.sinkUsed; applySettingsUi(); savePrefs(); renderList(false); }
+  function toggleAutoCleanUsed() { state.autoCleanUsed = !state.autoCleanUsed; applySettingsUi(); savePrefs(); }
+
+  function openLocModal() {
+    document.getElementById("locList").innerHTML = LOCATIONS.map(l =>
+      `<button class="pick-item ${state.location===l?'selected':''}" onclick="pickLocation('${l}')"><span>📍 ${l}</span><span>${state.location===l?'✓':''}</span></button>`
+    ).join("");
+    document.getElementById("locModal").classList.add("open");
+  }
+  function pickLocation(loc) { state.location = loc; document.getElementById("locLabel").textContent = loc; closeModal("locModal"); runSearchNews(); }
+  function openHoursModal() {
+    document.getElementById("hoursList").innerHTML = HOUR_OPTIONS.map(h =>
+      `<button class="pick-item ${state.hours===h.val?'selected':''}" onclick="pickHours(${h.val})"><span>⏱️ ${h.label}</span><span>${state.hours===h.val?'✓':''}</span></button>`
+    ).join("");
+    document.getElementById("hoursModal").classList.add("open");
+  }
+  function pickHours(h) { state.hours = h; document.getElementById("hoursLabel").textContent = h >= 168 ? "ALL" : String(h); closeModal("hoursModal"); runSearchNews(); }
+
+  // Alerts, Cities, Blocked, Backup
+  function openAlertsModal() { renderAlertCloud(); document.getElementById("alertsModal").classList.add("open"); }
+  function toggleAlertsEnabled() { state.alertsEnabled = !state.alertsEnabled; applySettingsUi(); savePrefs(); }
+  function addAlertKw() {
+    const v = document.getElementById("alertKwInput").value.trim();
+    if (!v || state.alertKeywords.includes(v)) return;
+    state.alertKeywords.push(v); document.getElementById("alertKwInput").value = "";
+    savePrefs(); renderAlertCloud();
+  }
+  function rmAlertKw(i) { state.alertKeywords.splice(i, 1); savePrefs(); renderAlertCloud(); }
+  function renderAlertCloud() {
+    document.getElementById("alertKwCloud").innerHTML = state.alertKeywords.map((k, i) =>
+      `<span class="edit-tag">🔔 ${escHtml(k)} <button onclick="rmAlertKw(${i})">✕</button></span>`
+    ).join("") || "<span style='color:var(--text-dim);font-size:12px;'>Abhi koi alert keyword nahi hai.</span>";
+  }
+
+  function openCitiesModal() { renderCityCloud(); document.getElementById("citiesModal").classList.add("open"); }
+  function addPinnedCity() {
+    const v = document.getElementById("cityAddInput").value.trim();
+    if (!v || state.pinnedCities.includes(v)) return;
+    state.pinnedCities.push(v); document.getElementById("cityAddInput").value = "";
+    savePrefs(); applySettingsUi(); renderCityCloud();
+  }
+  function rmPinnedCity(i) { state.pinnedCities.splice(i, 1); savePrefs(); applySettingsUi(); renderCityCloud(); }
+  function renderCityCloud() {
+    document.getElementById("cityCloud").innerHTML = state.pinnedCities.map((c, i) =>
+      `<span class="edit-tag">📌 ${escHtml(c)} <button onclick="rmPinnedCity(${i})">✕</button></span>`
+    ).join("");
+  }
+
+  function openBlockedModal() { renderBlockedCloud(); document.getElementById("blockedModal").classList.add("open"); }
+  function addBlockedFromInput() {
+    const v = document.getElementById("blkAddInput").value.trim();
+    if (!v || state.blockedChannels.includes(v)) return;
+    state.blockedChannels.push(v); document.getElementById("blkAddInput").value = "";
+    savePrefs(); applySettingsUi(); renderBlockedCloud(); renderList(false);
+  }
+  function rmBlocked(i) { state.blockedChannels.splice(i, 1); savePrefs(); applySettingsUi(); renderBlockedCloud(); renderList(false); }
+  function renderBlockedCloud() {
+    document.getElementById("blkCloud").innerHTML = state.blockedChannels.map((c, i) =>
+      `<span class="edit-tag">🚫 ${escHtml(c)} <button onclick="rmBlocked(${i})">✕</button></span>`
+    ).join("") || "<span style='color:var(--text-dim);font-size:12px;'>Koi channel blocked nahi hai.</span>";
+  }
+
+  function openBackupModal() { document.getElementById("backupModal").classList.add("open"); }
+  function doExportBackup() {
+    if (!hasNative()) return;
+    const raw = window.AndroidBridge.exportBackupJson();
+    document.getElementById("backupArea").value = raw;
+    nativeCopy(raw, "Backup JSON");
+    toast("Backup JSON copy ho gaya ✓", "ok");
+  }
+  function doImportBackup() {
+    const raw = document.getElementById("backupArea").value.trim();
+    if (!raw || !hasNative()) return toast("Pehle Backup JSON paste karein", "err");
+    if (window.AndroidBridge.importBackupJson(raw)) {
+      toast("Restore ho gaya ✓ App reload ho rahi hai", "ok");
+      closeModal("backupModal");
+      setTimeout(() => location.reload(), 600);
+    } else {
+      toast("JSON invalid hai", "err");
+    }
+  }
+
+  function openStatusModal() {
+    const ok = state.statuses.filter(s => s.ok).length;
+    document.getElementById("statusSummary").textContent = state.statuses.length ? `${ok}/${state.statuses.length} live feeds working` : "Loading...";
+    const sorted = [...state.statuses].sort((a, b) => (b.ok ? 1 : 0) - (a.ok ? 1 : 0) || b.count - a.count);
+    document.getElementById("statusList").innerHTML = sorted.map(s =>
+      `<div class="fs-row"><div><span style="color:${s.ok?'#10b981':'#ef4444'};">●</span> <b>${escHtml(s.channel)}</b> <span style="color:var(--text-muted);">(${s.topic})</span></div>
+       <div style="font-weight:700;color:${s.ok?'#10b981':'#ef4444'};">${s.ok ? `${s.count} • ${(s.latencyMs/1000).toFixed(1)}s` : escHtml(s.error)}</div></div>`
+    ).join("");
+    document.getElementById("statusModal").classList.add("open");
+  }
+
+  function clearCache() { if (hasNative()) window.AndroidBridge.clearCache(); }
+
+  // === REMOTE CONTROL, KILL SWITCH & IN-APP AUTO UPDATER ===
+  let remoteState = { noticeLink: "", apkUrl: "", forceUpdate: false, readyToInstall: false };
+
+  window.onRemoteConfig = function(jsonStr) {
+    try {
+      const cfg = JSON.parse(jsonStr);
+      if (cfg.currentVersionName) {
+        document.getElementById("drAppVer").textContent = "v" + cfg.currentVersionName;
+      }
+      if (!cfg.configured) {
+        if (cfg.userInitiated) toast("Remote GitHub URL abhi setup nahi hai (v" + (cfg.currentVersionName || "3.0.0") + ")");
+        return;
+      }
+      if (!cfg.ok) {
+        if (cfg.userInitiated) toast("Update check fail: " + (cfg.rawError || "Internet check karein"), "err");
+        return;
+      }
+
+      // 1. Kill Switch
+      const killEl = document.getElementById("killOverlay");
+      if (!cfg.appEnabled) {
+        document.getElementById("killTitle").textContent = cfg.maintenanceTitle || "App Abhi Band Hai";
+        document.getElementById("killMsg").textContent = cfg.maintenanceMessage || "Admin dwara maintenance chal raha hai.";
+        document.getElementById("killContact").textContent = cfg.adminContact || "";
+        killEl.classList.add("open");
+        return;
+      } else {
+        killEl.classList.remove("open");
+      }
+
+      // 2. Remote blocked channels (silent merge)
+      if (Array.isArray(cfg.remoteBlockedChannels) && cfg.remoteBlockedChannels.length) {
+        let changed = false;
+        for (const rc of cfg.remoteBlockedChannels) {
+          if (rc && !state.blockedChannels.includes(rc)) { state.blockedChannels.push(rc); changed = true; }
+        }
+        if (changed) { applySettingsUi(); renderList(false); }
+      }
+
+      // 3. Remote Notice Banner
+      const nbar = document.getElementById("noticeBar");
+      const lastDismissed = localStorage.getItem("dismissed_notice") || "";
+      if (cfg.notice && cfg.notice !== lastDismissed) {
+        remoteState.noticeLink = cfg.noticeLink || "";
+        document.getElementById("noticeText").textContent = "📢 " + cfg.notice;
+        nbar.classList.remove("hidden");
+      } else if (!cfg.notice) {
+        nbar.classList.add("hidden");
+      }
+
+      // 4. In-App APK Update Popup
+      if (cfg.updateAvailable) {
+        remoteState.apkUrl = cfg.apkUrl;
+        remoteState.forceUpdate = !!cfg.forceUpdate;
+        remoteState.readyToInstall = false;
+        document.getElementById("updTitle").textContent = cfg.forceUpdate ? "🚨 Zaroori Update Required!" : "🚀 Naya Update Available!";
+        document.getElementById("updMeta").textContent = `v${cfg.currentVersionName} → v${cfg.latestVersionName} (Build ${cfg.latestVersionCode})`;
+        document.getElementById("updChangelog").textContent = cfg.changelog || "Performance aur bug fixes.";
+        document.getElementById("updCloseBtn").classList.toggle("hidden", !!cfg.forceUpdate);
+        document.getElementById("updLaterBtn").classList.toggle("hidden", !!cfg.forceUpdate);
+        document.getElementById("updGoBtn").textContent = "⬇ Update Now";
+        document.getElementById("updGoBtn").disabled = false;
+        document.getElementById("updProgWrap").classList.add("hidden");
+        document.getElementById("updateModal").classList.add("open");
+      } else if (cfg.userInitiated) {
+        toast(`Aap latest version par hain (v${cfg.currentVersionName}) ✓`, "ok");
+      }
+    } catch (e) {}
+  };
+
+  window.onApkUpdateProgress = function(pct, status, errMsg) {
+    document.getElementById("updProgWrap").classList.remove("hidden");
+    const fill = document.getElementById("updProgFill");
+    const txt = document.getElementById("updProgTxt");
+    const btn = document.getElementById("updGoBtn");
+    fill.style.width = pct + "%";
+    if (status === "downloading") {
+      btn.disabled = true;
+      btn.textContent = `Downloading ${pct}%...`;
+      txt.textContent = `Update download ho raha hai (${pct}%)...`;
+    } else if (status === "ready") {
+      remoteState.readyToInstall = true;
+      btn.disabled = false;
+      btn.textContent = "✓ Install Update";
+      txt.textContent = "Download complete! Installer khul raha hai...";
+    } else {
+      btn.disabled = false;
+      btn.textContent = "↻ Dobara Download Karein";
+      txt.textContent = "Error: " + (errMsg || "Download fail");
+      toast(errMsg || "Update download fail", "err");
+    }
+  };
+
+  function startUpdateDownload() {
+    if (!hasNative()) return;
+    if (remoteState.readyToInstall) { window.AndroidBridge.retryInstallApk(); return; }
+    if (remoteState.apkUrl) window.AndroidBridge.startApkUpdate(remoteState.apkUrl);
+  }
+  function checkAppUpdate() {
+    if (hasNative()) { toast("Update check ho raha hai..."); window.AndroidBridge.checkForUpdates(); }
+  }
+  function dismissNotice() {
+    const txt = document.getElementById("noticeText").textContent.replace(/^📢\s*/, "");
+    localStorage.setItem("dismissed_notice", txt);
+    document.getElementById("noticeBar").classList.add("hidden");
+  }
+  function openNoticeLink() {
+    if (remoteState.noticeLink && hasNative()) window.AndroidBridge.openUrl(remoteState.noticeLink);
+  }
+</script>
+</body>
+</html>
