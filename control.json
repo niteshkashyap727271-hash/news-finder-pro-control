@@ -1,0 +1,22 @@
+{
+  "appEnabled": true,
+  "maintenanceTitle": "App Abhi Maintenance Me Hai",
+  "maintenanceMessage": "Admin dwara update kiya ja raha hai. Kripya thodi der baad try karein.",
+  "adminContact": "",
+
+  "latestVersionCode": 3,
+  "latestVersionName": "3.0.0",
+  "minAppVersionCode": 1,
+  "forceUpdate": false,
+  "apkUrl": "https://github.com/niteshkashyap727271-hash/news-finder-pro-control/releases/latest/download/NewsFinderPro.apk",
+  "changelog": "• GitHub Remote Control & In-App Updater\n• Live Silent UI Hot-Update\n• Breaking Keyword Alerts & Hindi Voice TTS",
+
+  "notice": "",
+  "noticeLink": "",
+
+  "uiVersion": 1,
+  "uiUrl": "https://raw.githubusercontent.com/niteshkashyap727271-hash/news-finder-pro-control/main/index.html",
+
+  "blockedChannels": [],
+  "extraFeeds": []
+}
